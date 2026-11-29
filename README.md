@@ -1,5 +1,7 @@
 # WanGP2Gcolab
 
+![WanGP2Gcolab - AI video generation with WanGP on a Google Colab GPU](assets/hero.webp)
+
 Generate AI video with WanGP on a Google Colab GPU through the Colab CLI, then assemble and caption the result with ffmpeg.
 
 This is useful when built-in AI video generation is blocked for your account or region. WanGP is an open-source video generation program based on the Wan models. It runs on a Colab Tesla T4 GPU, so you only pay in Colab compute units, and the output is a real moving video from a still image.
@@ -97,6 +99,97 @@ A Tesla T4 burns about 1.24 compute units per hour. From 200 units that is rough
 - `skill.yaml` — name, title and description for skill search.
 - `references/ad-structure-12s.md` — scene plan and per-clip prompts for a 12 second vertical skincare ad.
 - `README.md` — this file.
+
+## Bahasa Indonesia
+
+WanGP2Gcolab adalah cara membuat video AI dengan WanGP di GPU Google Colab lewat Colab CLI, lalu merakit dan memberi teks dengan ffmpeg. Cara ini berguna saat pembuatan video AI bawaan diblokir untuk akun atau wilayah pengguna.
+
+### Yang dibutuhkan
+
+- Akun Google dengan compute unit Colab. Akun baru mulai sekitar 200 unit.
+- `google-colab-cli` 0.8.0 atau lebih baru.
+- `ffmpeg` di mesin yang merakit video akhir.
+- Satu foto diam untuk tiap adegan, plus prompt bahasa Inggris singkat yang menjelaskan gerakannya.
+
+### Mulai cepat
+
+```bash
+# 1. Pasang CLI di venv (pip sistem diblokir oleh PEP 668)
+python3 -m venv ~/venvs/colab-cli
+~/venvs/colab-cli/bin/pip install google-colab-cli keyrings.alt
+
+# 2. Masuk dan cek saldo
+~/venvs/colab-cli/bin/colab usage
+
+# 3. Buat sesi GPU (Tesla T4, sekitar 1,24 unit per jam)
+~/venvs/colab-cli/bin/colab new
+
+# 4. Buka shell SSH ke runtime (satu sesi dalam satu waktu)
+~/venvs/colab-cli/bin/colab ssh -i ~/.ssh/id_ed25519.pub -- "nvidia-smi"
+```
+
+### Pasang WanGP
+
+Jalankan perintah ini di dalam runtime lewat SSH.
+
+```bash
+cd /content
+git clone https://github.com/deepbeepmeep/WanGP.git
+cd WanGP
+
+# setup.py butuh python3.11; runtime hanya membawa 3.12 dan 3.13
+pip install -q uv
+uv python install 3.11
+ln -sf $(uv python find 3.11) /usr/local/bin/python3.11
+
+# T4 itu Turing, seangkatan dengan RTX 20. Profil Auto gagal di T4.
+python3 setup.py install --env venv --auto --profile RTX_20
+```
+
+### Menjalankan server
+
+```bash
+cd /content/WanGP
+echo '--share' > scripts/args.txt
+PYTHONUNBUFFERED=1 setsid nohup bash scripts/run.sh > /content/wangp-share.log 2>&1 < /dev/null &
+```
+
+Cek server sudah jalan dari dalam runtime:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:7860/
+```
+
+### Membuat video
+
+- Pakai model Wan 2.1 1.3B image-to-video di T4. Jangan pakai model 14B karena VRAM tidak cukup.
+- Generate pertama mengunduh model dari HuggingFace, beberapa gigabyte.
+- Buat klip pendek 2 sampai 3 detik tiap adegan, 480x832 atau 512x896, satu klip per adegan, dari foto diam plus prompt bahasa Inggris sederhana yang menjelaskan gerakannya.
+- Generate tanpa teks di dalam video AI. Video AI membuat teks jadi rusak. Semua teks ditambahkan belakangan dengan ffmpeg.
+- Upload input dengan `colab upload` dan unduh klip jadi dengan `colab download`.
+
+### Merakit dan memberi teks
+
+Gabungkan klip sesuai urutan adegan dengan ffmpeg, ubah ukuran ke 720x1280 pada 30 fps, lalu tambahkan banner, pill dan teks harga dengan ffmpeg drawtext (DejaVu Sans Bold). Teks dibuat polos, tanpa emoji, tanpa simbol dekoratif, tanpa em dash. Jangan pernah menyalin teks rusak dari video referensi ke caption. Perbaiki dulu typo AI menjadi kata yang benar.
+
+Struktur iklan vertikal 12 detik yang bisa dipakai ulang (hook, showcase set, dua close up produk, closing hero) beserta prompt per klip ada di `references/ad-structure-12s.md`.
+
+### Memeriksa hasil
+
+Periksa video jadi dengan ffprobe untuk durasi dan resolusi, lalu ekstrak frame di beberapa detik dan baca frame tersebut. Pastikan karakter terlihat, wajah tidak tertutup, teks terbaca, dan posisi berubah antar frame sehingga gerakannya nyata.
+
+### Masalah yang sudah diketahui
+
+- `colab new` gagal dengan HTTP 411 Length Required. Proxy egress membuang Content-Length 0 pada POST kosong. Perbaiki `colab_cli/client.py` supaya `_post_assignment` mengirim `data=b"{}"` bukan body kosong. Terapkan lagi perbaikan ini setelah reinstall atau upgrade paket.
+- `colab ssh` butuh flag key eksplisit `-i ~/.ssh/id_ed25519.pub`, kalau tidak SSH gagal dengan Permission denied. Hanya satu sesi SSH yang bisa aktif dalam satu waktu.
+- `colab exec` butuh `COLAB_CLI_REQUEST_TIMEOUT=180` untuk panggilan lama. Batas baca bawaan 10 detik terlalu pendek.
+- Jangan pernah mematikan proses dengan pola pkill yang luas di runtime ini. Pola seperti `run[.]sh$` ikut mengenai supervisor Colab sendiri `/datalab/run.sh` dan me-restart container, menghapus `/content` termasuk install WanGP yang sudah selesai. Matikan hanya dengan PID yang persis.
+- Runtime bersifat sementara. Restart menghapus `/content`, jadi simpan model dan klip jadi ke Google Drive dengan `colab drivemount` atau unduh segera.
+- Tidak ada link browser yang bisa dibuat dari setup ini. Tunnel share Gradio gagal dengan frpc login failed, port proxy Colab mengembalikan 404 untuk port tersebut, dan `serve_kernel_port_as_window` mengembalikan objek Javascript tanpa URL yang bisa dibagikan. Generate tanpa tampilan lewat Gradio API dari dalam runtime dan kirim file video yang sudah jadi.
+
+### Biaya
+
+Tesla T4 memakai sekitar 1,24 compute unit per jam. Dari 200 unit itu sekitar 160 jam waktu GPU. Tiap klip pendek butuh beberapa menit untuk di-generate setelah model terunduh.
 
 ## License
 
