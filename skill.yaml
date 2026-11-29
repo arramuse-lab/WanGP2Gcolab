@@ -1,5 +1,10 @@
-name: "wangp-colab-video"
-title: "WanGP AI Video on Google Colab"
+name: "wangp2gcolab"
+title: "WanGP2Gcolab"
 description: "Generate AI video with WanGP on a Google Colab GPU via the Colab CLI, then assemble and caption it with ffmpeg."
 category: "Work and knowledge"
 include_in_prompt: true
+
+
+
+
+
