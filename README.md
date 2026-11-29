@@ -1,7 +1,5 @@
 # WanGP2Gcolab
 
-![WanGP2Gcolab - AI video generation with WanGP on a Google Colab GPU](assets/hero.webp)
-
 Generate AI video with WanGP on a Google Colab GPU through the Colab CLI, then assemble and caption the result with ffmpeg.
 
 This is useful when built-in AI video generation is blocked for your account or region. WanGP is an open-source video generation program based on the Wan models. It runs on a Colab Tesla T4 GPU, so you only pay in Colab compute units, and the output is a real moving video from a still image.
