@@ -1,4 +1,4 @@
-# WanGP AI Video on Google Colab
+# WanGP2Gcolab
 
 Generate AI video with WanGP on a Google Colab GPU through the Colab CLI, then assemble and caption the result with ffmpeg.
 
